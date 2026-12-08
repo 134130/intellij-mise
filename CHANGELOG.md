@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [6.4.1] - 2026-12-08
+
+### Fixed
+
+- Resolve working-directory macros before loading mise environment variables for PyCharm Run/Debug ([#555](https://github.com/134130/intellij-mise/pull/555)).
+
 ## [6.4.0] - 2026-11-08
 
 ### Added
@@ -626,7 +632,8 @@
 
 - Support JDK integration from mise tools.
 
-[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.4.0...HEAD
+[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.4.1...HEAD
+[6.4.1]: https://github.com/134130/intellij-mise/compare/v6.4.0...v6.4.1
 [6.4.0]: https://github.com/134130/intellij-mise/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/134130/intellij-mise/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/134130/intellij-mise/compare/v6.2.0...v6.2.1
