@@ -24,7 +24,7 @@ class MisePythonCommandLineTargetEnvironmentProvider : PythonCommandLineTargetEn
         if (runParams is AbstractPythonRunConfiguration<*>) {
             val envs = MiseHelper.getMiseEnvVarsOrNotify(
                 configuration = runParams,
-                workingDirectory = runParams.workingDirectory,
+                workingDirectory = runParams.miseWorkingDirectory(),
             )
 
             for ((key, value) in runParams.envs + envs) {
