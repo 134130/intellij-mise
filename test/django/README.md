@@ -25,7 +25,8 @@ Open http://127.0.0.1:8000/ and confirm `ISSUE514_DJANGO_MISE_ENV` is `loaded-fr
 3. Use parameters `runserver 127.0.0.1:8000`.
 4. Enable `Use environment variables from mise`.
 5. Select `Use project settings`.
-6. Run the configuration and confirm the page shows the mise env value.
-7. Debug the same configuration and confirm whether the value is still present.
+6. Set **Working directory** to `$ProjectFileDir$`. Run, then Debug the same configuration, stopping the server between launches.
+7. Repeat Run and Debug with **Working directory** set to the absolute path of the same `test/django` directory. Keep the interpreter and other settings unchanged.
+8. For each of the four launches, check the page at http://127.0.0.1:8000/.
 
-Expected result: run and debug both include `ISSUE514_DJANGO_MISE_ENV`.
+Expected result: both Run and Debug show `ISSUE514_DJANGO_MISE_ENV=loaded-from-mise-for-issue-514` for either working-directory setting.

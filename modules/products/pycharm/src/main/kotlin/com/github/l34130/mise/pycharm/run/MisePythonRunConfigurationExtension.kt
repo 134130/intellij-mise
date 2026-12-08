@@ -48,7 +48,7 @@ class MisePythonRunConfigurationExtension : PythonRunConfigurationExtension() {
         val envVars =
             MiseHelper.getMiseEnvVarsOrNotify(
                 configuration = runConfiguration,
-                workingDirectory = runConfiguration.workingDirectory,
+                workingDirectory = runConfiguration.miseWorkingDirectory(),
             )
 
         cmdLine.withEnvironment(envVars)
