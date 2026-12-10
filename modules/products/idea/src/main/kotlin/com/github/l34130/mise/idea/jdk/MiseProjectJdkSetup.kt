@@ -3,6 +3,7 @@ package com.github.l34130.mise.idea.jdk
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
+import com.github.l34130.mise.core.util.isSameLocation
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
@@ -12,8 +13,6 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.JavadocOrderRootType
 import com.intellij.openapi.roots.LanguageLevelProjectExtension
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.util.io.FileUtil
-import java.io.File
 import kotlin.reflect.KClass
 
 class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
@@ -33,7 +32,7 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
             )
         }
 
-        if (isSamePath(currentSdk.homePath, newSdk.homePath)) {
+        if (isSameLocation(currentSdk.homePath, newSdk.homePath)) {
             return SdkStatus.UpToDate
         }
 
@@ -106,11 +105,6 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
                 sdkModificator.commitChanges()
             }
         }
-    }
-
-    private fun isSamePath(path1: String?, path2: String?): Boolean {
-        if (path1 == null || path2 == null) return false
-        return FileUtil.filesEqual(File(path1), File(path2))
     }
 
     override fun <T : Configurable> getConfigurableClass(): KClass<out T>? = null

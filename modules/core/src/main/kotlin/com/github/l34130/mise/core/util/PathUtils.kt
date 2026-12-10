@@ -11,6 +11,8 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.PathUtil
 import com.intellij.util.application
+import java.io.File
+import java.nio.file.Path
 
 fun Project.baseDirectory(): String {
     if (application.isUnitTestMode) {
@@ -44,4 +46,22 @@ fun getRelativePath(
     val systemIndependentFilePath = FileUtil.toSystemIndependentName(filePath)
     val relativePath = FileUtil.getRelativePath(systemIndependentBasePath, systemIndependentFilePath, '/')
     return relativePath?.let(FileUtil::toSystemDependentName)
+}
+
+/**
+ * Whether both paths point to the same location, following symlinks where the file system allows,
+ * e.g. mise's `installs/java/temurin-21` alias symlink and the install it points to.
+ * Falls back to comparing the paths as written when they cannot be resolved. Does file-system I/O.
+ */
+fun isSameLocation(
+    path1: String?,
+    path2: String?,
+): Boolean {
+    if (path1.isNullOrBlank() || path2.isNullOrBlank()) return false
+    if (FileUtil.filesEqual(File(path1), File(path2))) return true
+    return try {
+        Path.of(path1).toRealPath() == Path.of(path2).toRealPath()
+    } catch (_: Exception) {
+        false
+    }
 }
