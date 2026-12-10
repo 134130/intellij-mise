@@ -179,6 +179,13 @@ abstract class AbstractProjectSdkSetup :
             try {
                 when (val status = checkSdkStatus(tool, project)) {
                     is SdkStatus.NeedsUpdate -> {
+                        // When the sync target is the version alias, name the alias: that is what gets set.
+                        val target =
+                            if (status.followsVersionAlias) {
+                                tool.displayVersion
+                            } else {
+                                tool.displayVersionWithResolved
+                            }
                         val title =
                             if (status.currentSdkVersion == null) {
                                 "${devToolName.canonicalName()} Not Configured"
@@ -192,14 +199,18 @@ abstract class AbstractProjectSdkSetup :
                             } else {
                                 buildString {
                                     append("Project: ${status.currentSdkVersion} <br/>")
-                                    append("Mise: <b>${tool.displayVersionWithResolved}</b>")
+                                    if (status.followsVersionAlias) {
+                                        append("Mise: <b>${tool.displayVersion}</b> (now ${tool.resolvedVersion})")
+                                    } else {
+                                        append("Mise: <b>${tool.displayVersionWithResolved}</b>")
+                                    }
                                 }
                             }
 
                         val applyAction = {
                             applySdkConfiguration(tool, project)
                             miseNotificationService.info(
-                                "${devToolName.canonicalName()} is configured to ${tool.displayVersionWithResolved}",
+                                "${devToolName.canonicalName()} is configured to $target",
                                 ""
                             )
                         }
@@ -217,7 +228,7 @@ abstract class AbstractProjectSdkSetup :
                             // unexpectedly changing existing configuration
                             miseNotificationService.info(title, description) {
                                 NotificationAction.createSimpleExpiring(
-                                    "Sync to ${tool.displayVersionWithResolved}",
+                                    "Sync to $target",
                                     applyAction,
                                 )
                             }
@@ -279,6 +290,8 @@ abstract class AbstractProjectSdkSetup :
         data class NeedsUpdate(
             val currentSdkVersion: String?,
             val requestedInstallPath: String,
+            /** The sync target is the mise version alias (e.g. installs/node/24), which follows `mise upgrade`. */
+            val followsVersionAlias: Boolean = false,
         ) : SdkStatus
 
         object UpToDate : SdkStatus
