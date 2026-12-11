@@ -215,11 +215,12 @@ abstract class AbstractProjectSdkSetup :
                             )
                         }
 
-                        // Auto-apply configuration in two cases:
+                        // Auto-apply configuration in three cases:
                         // 1. User manually triggered the action (isUserInteraction = true)
                         // 2. Automatic startup AND SDK is not configured yet (currentSdkVersion == null)
                         //    This prevents the "SDK is required" warning banner in the IDE
-                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null
+                        // 3. The IDE already follows this version alias and only its patch changed
+                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null || status.autoApply
 
                         if (shouldAutoApply) {
                             applyAction()
@@ -292,6 +293,8 @@ abstract class AbstractProjectSdkSetup :
             val requestedInstallPath: String,
             /** The sync target is the mise version alias (e.g. installs/node/24), which follows `mise upgrade`. */
             val followsVersionAlias: Boolean = false,
+            /** Safe to apply without asking: the IDE already follows the same version alias. */
+            val autoApply: Boolean = false,
         ) : SdkStatus
 
         object UpToDate : SdkStatus
