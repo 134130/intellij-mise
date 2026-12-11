@@ -84,6 +84,50 @@ class MiseDevToolAliasTest {
         assertEquals("/usr/bin/node", t.toStablePath("/usr/bin/node"))
     }
 
+    @Test
+    fun `test saved JDK home preserves the locked install after a shared alias moves`() {
+        val installs = tmp.newFolder("java").toPath()
+        val locked = Files.createDirectory(installs.resolve("temurin-21.0.12"))
+        val newer = Files.createDirectory(installs.resolve("temurin-21.0.13"))
+        val alias = installs.resolve("temurin-21")
+        assumeTrue(symlink(alias, locked.fileName))
+
+        // Model the mise result for a project that still resolves to the locked version.
+        val t = tool("temurin-21", "temurin-21.0.12", locked.toString())
+        val configuredHome = Path.of(t.stableInstallPath())
+        assertEquals(locked.toRealPath(), configuredHome.toRealPath())
+
+        Files.delete(alias)
+        Files.createSymbolicLink(alias, newer.fileName)
+
+        assertEquals("The saved SDK home must still resolve to the locked JDK", locked.toRealPath(), configuredHome.toRealPath())
+    }
+
+    @Test
+    fun `test saved Node interpreter preserves the locked install after a shared alias moves`() {
+        val installs = tmp.newFolder("node").toPath()
+        fun install(version: String): Path =
+            Files.createFile(Files.createDirectories(installs.resolve(version).resolve("bin")).resolve("node"))
+
+        val locked = install("24.22.3")
+        val newer = install("24.24.0")
+        val alias = installs.resolve("24")
+        assumeTrue(symlink(alias, installs.relativize(locked.parent.parent)))
+
+        val t = tool("24", "24.22.3", locked.parent.parent.toString())
+        val configuredInterpreter = Path.of(t.toStablePath(locked.toString()))
+        assertEquals(locked.toRealPath(), configuredInterpreter.toRealPath())
+
+        Files.delete(alias)
+        Files.createSymbolicLink(alias, installs.relativize(newer.parent.parent))
+
+        assertEquals(
+            "The saved interpreter must still resolve to the locked Node executable",
+            locked.toRealPath(),
+            configuredInterpreter.toRealPath(),
+        )
+    }
+
     private fun symlink(
         link: Path,
         target: Path,
