@@ -29,6 +29,32 @@ class MavenTest : BasePlatformTestCase() {
         assertEquals(path, homeType.mavenHome)
     }
 
+    fun `test stale Maven home inside the version alias is recognized`() {
+        val installs = Files.createDirectories(settingsDir.resolve("installs/maven"))
+        Files.createDirectories(installs.resolve("3.9.17/apache-maven-3.9.17"))
+        Files.createSymbolicLink(installs.resolve("3.9"), Path.of("3.9.17"))
+        val alias = installs.resolve("3.9").toString()
+
+        // After `mise upgrade`: the alias moved, the configured home inside it is gone.
+        assertTrue(isInsideVersionAlias(installs.resolve("3.9/apache-maven-3.9.16").toString(), alias))
+        assertTrue(isInsideVersionAlias(installs.resolve("3.9/apache-maven-3.9.17").toString(), alias))
+    }
+
+    fun `test Maven home outside the version alias is not auto-synced`() {
+        val installs = Files.createDirectories(settingsDir.resolve("installs/maven"))
+        Files.createDirectories(installs.resolve("3.9.17/apache-maven-3.9.17"))
+        Files.createSymbolicLink(installs.resolve("3.9"), Path.of("3.9.17"))
+        Files.createSymbolicLink(installs.resolve("3"), Path.of("3.9.17"))
+        val alias = installs.resolve("3.9").toString()
+
+        // Exact install, a different alias, or a custom path: the user chose it, so ask first.
+        assertFalse(isInsideVersionAlias(installs.resolve("3.9.16/apache-maven-3.9.16").toString(), alias))
+        assertFalse(isInsideVersionAlias(installs.resolve("3.9.17/apache-maven-3.9.17").toString(), alias))
+        assertFalse(isInsideVersionAlias(installs.resolve("3/apache-maven-3.9.17").toString(), alias))
+        assertFalse(isInsideVersionAlias("/opt/maven/3.9/apache-maven-3.9.16", alias))
+        assertFalse(isInsideVersionAlias("/", alias))
+    }
+
     fun `test settings options and quoted paths`() {
         assertEquals("/home/user/.m2/settings.xml", mavenUserSettingsPath("-B --settings /home/user/.m2/settings.xml verify"))
         assertEquals("my settings.xml", mavenUserSettingsPath("-s \"my settings.xml\""))

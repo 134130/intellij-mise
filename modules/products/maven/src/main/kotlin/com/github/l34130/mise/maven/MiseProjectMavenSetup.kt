@@ -4,16 +4,17 @@ import com.github.l34130.mise.core.command.MiseCommandLineHelper
 import com.github.l34130.mise.core.command.MiseCommandLineNotFoundException
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
+import com.github.l34130.mise.core.command.stableInstallPath
 import com.github.l34130.mise.core.notification.MiseNotificationServiceUtils
 import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
 import com.github.l34130.mise.core.util.getWslDistribution
 import com.github.l34130.mise.core.util.guessMiseProjectPath
+import com.github.l34130.mise.core.util.isSameLocation
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.execution.ParametersListUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,13 +68,19 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
     ): SdkStatus {
         val mavenProjectsManager = MavenProjectsManager.getInstance(project)
         val mavenHomeType: MavenHomeType = mavenProjectsManager.generalSettings.mavenHomeType
-        val resolvedInstallPath = resolveMavenHome(tool.resolvedInstallPath)
+        val stableInstallPath = tool.stableInstallPath()
+        val followsVersionAlias = stableInstallPath != tool.resolvedInstallPath
+        val resolvedInstallPath = resolveMavenHome(stableInstallPath)
+        var autoApply = false
 
         val currentSdkVersion = when (mavenHomeType) {
             is MavenInSpecificPath -> {
-                if (isSamePath(mavenHomeType.mavenHome, resolvedInstallPath)) {
+                if (isSameLocation(mavenHomeType.mavenHome, resolvedInstallPath)) {
                     return SdkStatus.UpToDate
                 }
+                // The Maven home inside the alias is versioned (3.9/apache-maven-3.9.16), so it goes
+                // stale on `mise upgrade`. Already following this alias: re-sync without asking.
+                autoApply = followsVersionAlias && isInsideVersionAlias(mavenHomeType.mavenHome, stableInstallPath)
                 MavenUtil.getMavenVersion(mavenHomeType) ?: mavenHomeType.title
             }
 
@@ -87,6 +94,8 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
         return SdkStatus.NeedsUpdate(
             currentSdkVersion = currentSdkVersion,
             requestedInstallPath = resolvedInstallPath,
+            followsVersionAlias = followsVersionAlias,
+            autoApply = autoApply,
         )
     }
 
@@ -95,7 +104,7 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
         project: Project,
     ): ApplySdkResult {
         val mavenProjectsManager = MavenProjectsManager.getInstance(project)
-        val mavenHome = resolveMavenHome(tool.resolvedInstallPath)
+        val mavenHome = resolveMavenHome(tool.stableInstallPath())
         val homeType = MavenInSpecificPath(mavenHome)
         mavenProjectsManager.generalSettings.mavenHomeType = homeType
 
@@ -133,9 +142,12 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
             ?.absolutePath
             ?: installPath
     }
+}
 
-    private fun isSamePath(path1: String, path2: String): Boolean =
-        FileUtil.filesEqual(File(path1), File(path2))
+/** Whether [mavenHome] sits directly in the mise version alias [aliasPath] (e.g. `maven/3.9/apache-maven-3.9.16`). */
+internal fun isInsideVersionAlias(mavenHome: String, aliasPath: String): Boolean {
+    val parent = File(mavenHome).parent ?: return false
+    return File(parent).name == File(aliasPath).name && isSameLocation(parent, aliasPath)
 }
 
 internal fun mavenUserSettingsPath(mavenArgs: String?): String? {
