@@ -3,6 +3,7 @@ package com.github.l34130.mise.goland.go
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
+import com.github.l34130.mise.core.util.isSameLocation
 import com.goide.configuration.GoSdkConfigurable
 import com.goide.sdk.GoSdk
 import com.goide.sdk.GoSdkService
@@ -10,9 +11,7 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
-import java.io.File
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.reflect.KClass
@@ -94,6 +93,6 @@ class MiseProjectGoSdkSetup : AbstractProjectSdkSetup() {
     private fun isSamePath(url1: String, url2: String): Boolean {
         val path1 = VfsUtil.urlToPath(url1)
         val path2 = VfsUtil.urlToPath(url2)
-        return FileUtil.filesEqual(File(path1), File(path2))
+        return isSameLocation(path1, path2)
     }
 }

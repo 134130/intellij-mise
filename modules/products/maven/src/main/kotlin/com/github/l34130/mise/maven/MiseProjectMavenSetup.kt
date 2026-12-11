@@ -9,11 +9,11 @@ import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
 import com.github.l34130.mise.core.util.getWslDistribution
 import com.github.l34130.mise.core.util.guessMiseProjectPath
+import com.github.l34130.mise.core.util.isSameLocation
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.execution.ParametersListUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +71,7 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
 
         val currentSdkVersion = when (mavenHomeType) {
             is MavenInSpecificPath -> {
-                if (isSamePath(mavenHomeType.mavenHome, resolvedInstallPath)) {
+                if (isSameLocation(mavenHomeType.mavenHome, resolvedInstallPath)) {
                     return SdkStatus.UpToDate
                 }
                 MavenUtil.getMavenVersion(mavenHomeType) ?: mavenHomeType.title
@@ -133,9 +133,6 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
             ?.absolutePath
             ?: installPath
     }
-
-    private fun isSamePath(path1: String, path2: String): Boolean =
-        FileUtil.filesEqual(File(path1), File(path2))
 }
 
 internal fun mavenUserSettingsPath(mavenArgs: String?): String? {
