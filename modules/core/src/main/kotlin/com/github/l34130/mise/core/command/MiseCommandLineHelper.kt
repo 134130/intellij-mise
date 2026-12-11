@@ -9,10 +9,15 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.containers.CollectionFactory
+import java.nio.file.InvalidPathException
 import java.nio.file.Paths
+import kotlin.io.path.extension
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.pathString
 
 object MiseCommandLineHelper {
@@ -270,10 +275,44 @@ object MiseCommandLineHelper {
         return cache.getCachedWithProgress(cacheKey) {
             val commandLineArgs = mutableListOf("which", commonBinName)
             val miseCommandLine = MiseCommandLine(project, workDir, configEnvironment)
+            val wslDistributionMsId = project.getWslDistribution()?.msId
             miseCommandLine.runRawCommandLine(commandLineArgs)
-                .map { WslPathUtils.maybeConvertPathToWindowsUncPath(it.trim(), project.getWslDistribution()?.msId) }
+                .map { WslPathUtils.maybeConvertPathToWindowsUncPath(it.trim(), wslDistributionMsId) }
+                .map { resolveWindowsSpawnablePath(it, isWindows = SystemInfo.isWindows && wslDistributionMsId == null) }
         }
     }
+
+    /**
+     * On Windows, `mise which` treats any file with a shebang as executable and checks the bare name first,
+     * so for `npm` it returns the bash script `npm` even though `npm.cmd` sits next to it. The IDE cannot
+     * launch such a file. Mirror mise's own `which_spawnable` (used by `mise exec`): prefer a sibling whose
+     * extension the OS can launch, in the order of mise's `windows_executable_extensions` default.
+     * Paths are returned unchanged on other platforms, for WSL (UNC) paths, and when no sibling exists.
+     */
+    internal fun resolveWindowsSpawnablePath(
+        binPath: String,
+        isWindows: Boolean = SystemInfo.isWindows,
+    ): String {
+        if (!isWindows || binPath.startsWith("\\\\")) return binPath
+        val path = try {
+            Paths.get(binPath)
+        } catch (_: InvalidPathException) {
+            return binPath
+        }
+        if (path.extension.lowercase() in WINDOWS_SPAWNABLE_EXTENSIONS) return binPath
+        val parent = path.parent ?: return binPath
+        val fileName = path.fileName?.pathString ?: return binPath
+        val baseNames = listOf(fileName, path.nameWithoutExtension).distinct()
+        return WINDOWS_SPAWNABLE_EXTENSIONS
+            .asSequence()
+            .flatMap { ext -> baseNames.asSequence().map { parent.resolve("$it.$ext") } }
+            .firstOrNull { it.isRegularFile() }
+            ?.pathString
+            ?: binPath
+    }
+
+    // mise `OS_LAUNCHABLE_EXTENSIONS`, ordered as in its `windows_executable_extensions` default.
+    private val WINDOWS_SPAWNABLE_EXTENSIONS = listOf("exe", "bat", "cmd", "com")
 
     // mise config get
     @RequiresBackgroundThread
