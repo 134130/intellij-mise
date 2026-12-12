@@ -2,7 +2,6 @@ package com.github.l34130.mise.nodejs.node
 
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
-import com.github.l34130.mise.core.command.followsVersionAlias
 import com.github.l34130.mise.core.command.toStablePath
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
 import com.github.l34130.mise.core.wsl.WslPathUtils
@@ -35,9 +34,10 @@ class MiseProjectInterpreterSetup : AbstractProjectSdkSetup() {
 
         if (currentInterpreter == null || !currentInterpreter.deepEquals(newInterpreter)) {
             return SdkStatus.NeedsUpdate(
-                currentSdkVersion = currentInterpreter?.cachedVersion?.get()?.parsedVersion,
+                currentSdkVersion = currentInterpreter?.cachedVersion?.get()?.parsedVersion ?: currentInterpreter?.presentableName,
                 requestedInstallPath = newInterpreter.presentableName,
-                followsVersionAlias = tool.followsVersionAlias(),
+                tracksManagedPath = true,
+                currentSdkPath = currentInterpreter?.presentableName,
             )
         }
 
@@ -71,7 +71,6 @@ class MiseProjectInterpreterSetup : AbstractProjectSdkSetup() {
         val devToolName = getDevToolName(project).value
         val binPath = getToolBinPath(project)
             .getOrElse { e -> throw IllegalStateException("Failed to create Node interpreter for $devToolName", e) }
-        // The version alias (e.g. installs/node/24) keeps the interpreter current across `mise upgrade`.
         return createNodeJsInterpreter(toStablePath(binPath), this.wslDistributionMsId)
     }
 

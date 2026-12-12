@@ -14,7 +14,8 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.JavadocOrderRootType
 import com.intellij.openapi.roots.LanguageLevelProjectExtension
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.util.io.FileUtil
+import java.security.MessageDigest
+import java.util.HexFormat
 import kotlin.reflect.KClass
 
 class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
@@ -31,6 +32,7 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
             return SdkStatus.NeedsUpdate(
                 currentSdkVersion = null,
                 requestedInstallPath = newSdk.homePath ?: tool.resolvedInstallPath,
+                tracksManagedPath = true,
             )
         }
 
@@ -56,7 +58,8 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
         return SdkStatus.NeedsUpdate(
             currentSdkVersion = displayVersion,
             requestedInstallPath = requestedInstallPath,
-            followsVersionAlias = !FileUtil.pathsEqual(requestedInstallPath, tool.resolvedInstallPath),
+            tracksManagedPath = true,
+            currentSdkPath = currentSdk.homePath,
         )
     }
 
@@ -72,20 +75,20 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
     override fun applySdkConfiguration(
         tool: MiseDevTool,
         project: Project,
-    ): ApplySdkResult =
-        WriteAction.computeAndWait<ApplySdkResult, Throwable> {
+    ): ApplySdkResult {
+        val newSdk = tool.asJavaSdk()
+        return WriteAction.computeAndWait<ApplySdkResult, Throwable> {
             val projectJdkTable = ProjectJdkTable.getInstance()
 
-            val sdk =
-                tool.asJavaSdk().also { sdk ->
-                    configureJavadoc(sdk)
-                    val oldJdk = projectJdkTable.findJdk(tool.jdkName())
-                    if (oldJdk != null) {
-                        projectJdkTable.updateJdk(oldJdk, sdk)
-                    } else {
-                        projectJdkTable.addJdk(sdk)
-                    }
+            // SDK entries are IDE-wide. Never retarget a name another project can still use.
+            val sdk = projectJdkTable.findJdk(newSdk.name)?.also {
+                check(it.sdkType == newSdk.sdkType && it.homePath == newSdk.homePath) {
+                    "An SDK named '${newSdk.name}' already uses a different home"
                 }
+            } ?: newSdk.also {
+                configureJavadoc(it)
+                projectJdkTable.addJdk(it)
+            }
 
             LanguageLevelProjectExtension.getInstance(project)?.default = true
             ProjectRootManager.getInstance(project).projectSdk = sdk
@@ -95,6 +98,7 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
                 sdkPath = sdk.homePath ?: tool.resolvedInstallPath,
             )
         }
+    }
 
     /**
      * Adds the default Javadoc root to the SDK if available.
@@ -114,9 +118,11 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
     override fun <T : Configurable> getConfigurableClass(): KClass<out T>? = null
 
     private fun MiseDevTool.asJavaSdk(): Sdk {
-        // The version alias (e.g. installs/java/temurin-21) keeps the SDK current across `mise upgrade`.
         return JavaSdk.getInstance().createJdk(this.jdkName(), stableInstallPath(), false)
     }
 
-    private fun MiseDevTool.jdkName(): String = "${this.displayVersion} (mise)"
+    private fun MiseDevTool.jdkName(): String {
+        val pathId = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stableInstallPath().toByteArray()))
+        return "$resolvedVersion (mise ${pathId.take(12)})"
+    }
 }

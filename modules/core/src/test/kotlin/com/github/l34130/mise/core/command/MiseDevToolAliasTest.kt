@@ -44,13 +44,13 @@ class MiseDevToolAliasTest {
     }
 
     @Test
-    fun `test stable install path uses an alias that points to the install`() {
+    fun `test stable install path stays exact even if the alias already points to the install`() {
         val installs = tmp.newFolder("node")
         val exact = File(installs, "24.24.0").apply { mkdirs() }
         assumeTrue(symlink(File(installs, "24").toPath(), Path.of("./24.24.0")))
 
         val t = tool("24", "24.24.0", exact.path)
-        assertEquals(File(installs, "24").path, t.stableInstallPath())
+        assertEquals(exact.path, t.stableInstallPath())
     }
 
     @Test
@@ -73,14 +73,16 @@ class MiseDevToolAliasTest {
     }
 
     @Test
-    fun `test paths inside the install are mapped under the alias`() {
+    fun `test aliased paths are mapped back to the exact install`() {
         val installs = tmp.newFolder("node")
         val exact = File(installs, "24.24.0").apply { mkdirs() }
         assumeTrue(symlink(File(installs, "24").toPath(), Path.of("./24.24.0")))
 
         val t = tool("24", "24.24.0", exact.path)
         val alias = File(installs, "24").path.replace('\\', '/')
-        assertEquals("$alias/bin/node", t.toStablePath(File(exact, "bin/node").path))
+        val exactBin = File(exact, "bin/node").path.replace('\\', '/')
+        assertEquals(exactBin, t.toStablePath("$alias/bin/node"))
+        assertEquals(exactBin, t.toStablePath(exactBin))
         assertEquals("/usr/bin/node", t.toStablePath("/usr/bin/node"))
     }
 
@@ -126,6 +128,7 @@ class MiseDevToolAliasTest {
             locked.toRealPath(),
             configuredInterpreter.toRealPath(),
         )
+        assertEquals(locked.toRealPath(), Path.of(t.toStablePath(alias.resolve("bin/node").toString())).toRealPath())
     }
 
     private fun symlink(

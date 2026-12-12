@@ -1,47 +1,20 @@
 package com.github.l34130.mise.core.command
 
-import com.github.l34130.mise.core.util.isSameLocation
 import com.intellij.openapi.util.io.FileUtil
 
 /**
- * The install path to sync IDE settings to, so they follow `mise upgrade`.
- *
- * Next to each install, mise keeps alias symlinks named after requested versions
- * (e.g. `installs/java/temurin-21`, `installs/node/24`, `installs/node/lts`) and moves them
- * to the newest matching install. When the alias for [MiseDevTool.requestedVersion] exists and
- * currently points to the resolved install, this returns the alias; otherwise (no alias, or it
- * points elsewhere, e.g. a lockfile pins an older patch) it returns [MiseDevTool.resolvedInstallPath].
- *
- * Does file-system I/O.
+ * Persist the installation mise selected for this project, never a shared version alias.
+ * An alias can move independently of this project's lockfile.
  */
-fun MiseDevTool.stableInstallPath(): String {
-    val exact = resolvedInstallPath
-    val alias = aliasInstallPath(exact) ?: return exact
-    return if (isSameLocation(alias, exact)) alias else exact
-}
+fun MiseDevTool.stableInstallPath(): String = resolvedInstallPath
 
-/** Whether [stableInstallPath] is the version alias rather than the exact install. Does file-system I/O. */
-fun MiseDevTool.followsVersionAlias(): Boolean = stableInstallPath() != resolvedInstallPath
-
-/**
- * Maps [path] inside the resolved install (e.g. its `bin/node`) to the same path under
- * [stableInstallPath]. Returns [path] unchanged when it is not inside the install or there is no alias.
- *
- * Does file-system I/O.
- */
+/** Keep a mise-resolved executable under the exact install even if its path uses the version alias. */
 fun MiseDevTool.toStablePath(path: String): String {
-    val exact = resolvedInstallPath
-    val stable = stableInstallPath()
-    if (stable == exact) return path
-
+    val alias = aliasInstallPath() ?: return path
+    val root = FileUtil.toSystemIndependentName(alias).trimEnd('/')
     val candidate = FileUtil.toSystemIndependentName(path)
-    val stableRoot = FileUtil.toSystemIndependentName(stable).trimEnd('/')
-    for (root in listOf(exact, installPath).map { FileUtil.toSystemIndependentName(it).trimEnd('/') }) {
-        if (candidate == root || candidate.startsWith("$root/")) {
-            return stableRoot + candidate.substring(root.length)
-        }
-    }
-    return path
+    if (candidate != root && !candidate.startsWith("$root/")) return path
+    return FileUtil.toSystemIndependentName(stableInstallPath()).trimEnd('/') + candidate.substring(root.length)
 }
 
 /** The sibling of [exactInstallPath] named after the requested version, or null if there is none to try. */

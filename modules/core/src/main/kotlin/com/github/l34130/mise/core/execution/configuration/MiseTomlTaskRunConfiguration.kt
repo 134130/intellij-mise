@@ -3,6 +3,8 @@ package com.github.l34130.mise.core.execution.configuration
 import com.github.l34130.mise.core.command.MiseExecutableManager
 import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.util.guessMiseProjectPath
+import com.github.l34130.mise.core.wsl.WslPathUtils
+import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.execution.configurations.*
@@ -10,11 +12,14 @@ import com.intellij.execution.process.ColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.SettingsEditor
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.encoding.EncodingManager
 import com.intellij.util.EnvironmentUtil
@@ -41,7 +46,20 @@ class MiseTomlTaskRunConfiguration(
     ): RunProfileState {
         return object : CommandLineState(executionEnvironment) {
             override fun startProcess(): ProcessHandler {
-                return ColoredProcessHandler(createCommandLine()).apply {
+                val commandLine = createCommandLine()
+                // Starting a process through the Eel layer (e.g. into WSL) must not block the EDT.
+                val process =
+                    if (ApplicationManager.getApplication().isDispatchThread) {
+                        ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                            ThrowableComputable<Process, ExecutionException> { commandLine.createProcess() },
+                            "Starting mise task",
+                            false,
+                            project,
+                        )
+                    } else {
+                        commandLine.createProcess()
+                    }
+                return ColoredProcessHandler(process, commandLine.commandLineString, commandLine.charset).apply {
                     setShouldKillProcessSoftly(true)
                     ProcessTerminatedListener.attach(this)
                 }
@@ -54,7 +72,17 @@ class MiseTomlTaskRunConfiguration(
 
         val macroManager = PathMacroManager.getInstance(project)
         val expandedWorkingDirectory = macroManager.expandPath(workingDirectory)
-        val miseCd = resolveMiseCd(projectBasePath, expandedWorkingDirectory)
+
+        val executableManager = project.service<MiseExecutableManager>()
+        val miseExecutablePath = executableManager.getExecutablePath()
+        val miseCd =
+            resolveMiseCd(
+                projectBasePath = projectBasePath,
+                expandedWorkingDirectory = expandedWorkingDirectory,
+                // The IDE (Eel) launches mise inside WSL when the project lives on a \\wsl.localhost share, even if the
+                // configured executable is a plain Linux path, so check the project path as well as the executable.
+                runsInWsl = WslPathUtils.detectWslMode(projectBasePath) || WslPathUtils.detectWslMode(miseExecutablePath),
+            )
 
         val params = mutableListOf<String>()
         if (miseConfigEnvironment.isNotBlank()) {
@@ -78,9 +106,6 @@ class MiseTomlTaskRunConfiguration(
         commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         commandLine.withWorkDirectory(projectBasePath)
         commandLine.withParameters(params)
-
-        val executableManager = project.service<MiseExecutableManager>()
-        val miseExecutablePath = executableManager.getExecutablePath()
         commandLine.withExePath(miseExecutablePath)
 
         return commandLine
@@ -116,10 +141,16 @@ class MiseTomlTaskRunConfiguration(
 internal fun resolveMiseCd(
     projectBasePath: String,
     expandedWorkingDirectory: String,
+    runsInWsl: Boolean = false,
 ): String {
-    val normalizedProjectBasePath = FileUtil.toSystemIndependentName(projectBasePath)
-    val normalizedWorkingDirectory =
-        FileUtil.toSystemIndependentName(expandedWorkingDirectory).ifBlank { normalizedProjectBasePath }
+    // When mise runs inside WSL, it cannot chdir into a Windows UNC path (\\wsl.localhost\<distro>\...),
+    // so translate both paths to their Linux form before resolving.
+    fun normalize(path: String): String {
+        val independent = FileUtil.toSystemIndependentName(path)
+        return if (runsInWsl) WslPathUtils.maybeConvertWindowsUncToUnixPath(independent) else independent
+    }
+    val normalizedProjectBasePath = normalize(projectBasePath)
+    val normalizedWorkingDirectory = normalize(expandedWorkingDirectory).ifBlank { normalizedProjectBasePath }
     return if (normalizedWorkingDirectory.isAbsolutePath()) {
         normalizedWorkingDirectory
     } else {

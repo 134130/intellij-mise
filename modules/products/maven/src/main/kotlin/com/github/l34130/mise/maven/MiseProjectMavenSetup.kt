@@ -68,19 +68,13 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
     ): SdkStatus {
         val mavenProjectsManager = MavenProjectsManager.getInstance(project)
         val mavenHomeType: MavenHomeType = mavenProjectsManager.generalSettings.mavenHomeType
-        val stableInstallPath = tool.stableInstallPath()
-        val followsVersionAlias = stableInstallPath != tool.resolvedInstallPath
-        val resolvedInstallPath = resolveMavenHome(stableInstallPath)
-        var autoApply = false
+        val resolvedInstallPath = resolveMavenHome(tool.stableInstallPath())
 
         val currentSdkVersion = when (mavenHomeType) {
             is MavenInSpecificPath -> {
                 if (isSameLocation(mavenHomeType.mavenHome, resolvedInstallPath)) {
                     return SdkStatus.UpToDate
                 }
-                // The Maven home inside the alias is versioned (3.9/apache-maven-3.9.16), so it goes
-                // stale on `mise upgrade`. Already following this alias: re-sync without asking.
-                autoApply = followsVersionAlias && isInsideVersionAlias(mavenHomeType.mavenHome, stableInstallPath)
                 MavenUtil.getMavenVersion(mavenHomeType) ?: mavenHomeType.title
             }
 
@@ -94,8 +88,8 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
         return SdkStatus.NeedsUpdate(
             currentSdkVersion = currentSdkVersion,
             requestedInstallPath = resolvedInstallPath,
-            followsVersionAlias = followsVersionAlias,
-            autoApply = autoApply,
+            tracksManagedPath = true,
+            currentSdkPath = (mavenHomeType as? MavenInSpecificPath)?.mavenHome,
         )
     }
 
@@ -142,12 +136,6 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
             ?.absolutePath
             ?: installPath
     }
-}
-
-/** Whether [mavenHome] sits directly in the mise version alias [aliasPath] (e.g. `maven/3.9/apache-maven-3.9.16`). */
-internal fun isInsideVersionAlias(mavenHome: String, aliasPath: String): Boolean {
-    val parent = File(mavenHome).parent ?: return false
-    return File(parent).name == File(aliasPath).name && isSameLocation(parent, aliasPath)
 }
 
 internal fun mavenUserSettingsPath(mavenArgs: String?): String? {

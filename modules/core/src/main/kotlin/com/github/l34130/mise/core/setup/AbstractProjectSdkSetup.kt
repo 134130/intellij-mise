@@ -15,6 +15,7 @@ import com.github.l34130.mise.core.notification.MiseNotificationServiceUtils
 import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.util.TerminalUtils
 import com.github.l34130.mise.core.util.guessMiseProjectPath
+import com.intellij.ide.util.PropertiesComponent
 import com.intellij.notification.NotificationAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
@@ -179,13 +180,13 @@ abstract class AbstractProjectSdkSetup :
             try {
                 when (val status = checkSdkStatus(tool, project)) {
                     is SdkStatus.NeedsUpdate -> {
-                        // When the sync target is the version alias, name the alias: that is what gets set.
-                        val target =
-                            if (status.followsVersionAlias) {
-                                tool.displayVersion
-                            } else {
-                                tool.displayVersionWithResolved
-                            }
+                        val target = tool.displayVersionWithResolved
+                        val managedRequest = tool.requestedVersion?.takeIf { it.isNotBlank() }?.let {
+                            listOf(devToolName.value, configEnvironment.orEmpty(), tool.source?.absolutePath.orEmpty(), it)
+                        }
+                        val properties = PropertiesComponent.getInstance(project)
+                        val managedKey = "mise.sdk.managed.${javaClass.name}"
+                        val managedSelection = if (status.tracksManagedPath) properties.getValues(managedKey) else null
                         val title =
                             if (status.currentSdkVersion == null) {
                                 "${devToolName.canonicalName()} Not Configured"
@@ -199,28 +200,27 @@ abstract class AbstractProjectSdkSetup :
                             } else {
                                 buildString {
                                     append("Project: ${status.currentSdkVersion} <br/>")
-                                    if (status.followsVersionAlias) {
-                                        append("Mise: <b>${tool.displayVersion}</b> (now ${tool.resolvedVersion})")
-                                    } else {
-                                        append("Mise: <b>${tool.displayVersionWithResolved}</b>")
-                                    }
+                                    append("Mise: <b>${tool.displayVersionWithResolved}</b>")
                                 }
                             }
 
                         val applyAction = {
-                            applySdkConfiguration(tool, project)
+                            val applied = applySdkConfiguration(tool, project)
+                            if (managedRequest != null && status.tracksManagedPath) {
+                                properties.setValues(managedKey, (managedRequest + applied.sdkPath).toTypedArray())
+                            }
                             miseNotificationService.info(
                                 "${devToolName.canonicalName()} is configured to $target",
                                 ""
                             )
                         }
 
-                        // Auto-apply configuration in three cases:
-                        // 1. User manually triggered the action (isUserInteraction = true)
-                        // 2. Automatic startup AND SDK is not configured yet (currentSdkVersion == null)
-                        //    This prevents the "SDK is required" warning banner in the IDE
-                        // 3. The IDE already follows this version alias and only its patch changed
-                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null || status.autoApply
+                        // Re-resolve the project's own selected version; only auto-update a path we set.
+                        val managedUpdate = isManagedSdkSelection(managedSelection, managedRequest, status.currentSdkPath)
+                        if (managedSelection != null && !managedUpdate) {
+                            properties.unsetValue(managedKey)
+                        }
+                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null || managedUpdate
 
                         if (shouldAutoApply) {
                             applyAction()
@@ -291,10 +291,8 @@ abstract class AbstractProjectSdkSetup :
         data class NeedsUpdate(
             val currentSdkVersion: String?,
             val requestedInstallPath: String,
-            /** The sync target is the mise version alias (e.g. installs/node/24), which follows `mise upgrade`. */
-            val followsVersionAlias: Boolean = false,
-            /** Safe to apply without asking: the IDE already follows the same version alias. */
-            val autoApply: Boolean = false,
+            val tracksManagedPath: Boolean = false,
+            val currentSdkPath: String? = null,
         ) : SdkStatus
 
         object UpToDate : SdkStatus

@@ -49,4 +49,39 @@ class MiseTomlTaskRunConfigurationPathTest {
 
         assertEquals("/home/dev/project/.mise-tasks/build", miseCd)
     }
+
+    @Test
+    fun `test WSL UNC task directory is converted to Linux path when mise runs in WSL`() {
+        val miseCd =
+            resolveMiseCd(
+                projectBasePath = "\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\project",
+                expandedWorkingDirectory = "\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\project",
+                runsInWsl = true,
+            )
+
+        assertEquals("/home/dev/project", miseCd)
+    }
+
+    @Test
+    fun `test WSL UNC relative task directory is converted to Linux path when mise runs in WSL`() {
+        val miseCd =
+            resolveMiseCd(
+                projectBasePath = "//wsl.localhost/Ubuntu-24.04/home/dev/project",
+                expandedWorkingDirectory = "frontend",
+                runsInWsl = true,
+            )
+
+        assertEquals("/home/dev/project/frontend", miseCd)
+    }
+
+    @Test
+    fun `test WSL UNC task directory is kept when mise runs natively on Windows`() {
+        val miseCd =
+            resolveMiseCd(
+                projectBasePath = "//wsl.localhost/Ubuntu-24.04/home/dev/project",
+                expandedWorkingDirectory = "//wsl.localhost/Ubuntu-24.04/home/dev/project",
+            )
+
+        assertEquals("//wsl.localhost/Ubuntu-24.04/home/dev/project", miseCd)
+    }
 }
