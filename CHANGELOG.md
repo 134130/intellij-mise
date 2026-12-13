@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-13
+
+### Added
+
+- Refresh mise-managed JDK, Node.js, and Maven settings per project while respecting lockfiles and custom SDK paths by @mihaisdm in https://github.com/134130/intellij-mise/pull/559
+
+### Fixed
+
+- Fix the working directory and process startup for mise tasks in WSL projects by @mihaisdm in https://github.com/134130/intellij-mise/pull/557
+- Treat symlink and direct SDK paths to the same installation as equivalent by @mihaisdm in https://github.com/134130/intellij-mise/pull/558
+- Use Windows-launchable npm and Yarn commands from mise installations by @koishikawa11 in https://github.com/134130/intellij-mise/pull/561
+
 ## [6.4.1] - 2026-12-08
 
 ### Fixed
@@ -632,7 +644,8 @@
 
 - Support JDK integration from mise tools.
 
-[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.4.1...HEAD
+[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.5.0...HEAD
+[6.5.0]: https://github.com/134130/intellij-mise/compare/v6.4.1...v6.5.0
 [6.4.1]: https://github.com/134130/intellij-mise/compare/v6.4.0...v6.4.1
 [6.4.0]: https://github.com/134130/intellij-mise/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/134130/intellij-mise/compare/v6.2.1...v6.3.0
