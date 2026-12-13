@@ -19,13 +19,14 @@ class MiseProjectJdkSetupTest : BasePlatformTestCase() {
         active = true,
     )
 
+    private val registeredNames = mutableSetOf<String>()
+
     override fun tearDown() {
         try {
             WriteAction.run<Throwable> {
                 ProjectRootManager.getInstance(project).projectSdk = null
-                ProjectJdkTable.getInstance().findJdk("${tool.version} (mise)")?.let {
-                    ProjectJdkTable.getInstance().removeJdk(it)
-                }
+                val table = ProjectJdkTable.getInstance()
+                registeredNames.forEach { name -> table.findJdk(name)?.let(table::removeJdk) }
             }
         } finally {
             super.tearDown()
@@ -49,7 +50,7 @@ class MiseProjectJdkSetupTest : BasePlatformTestCase() {
     fun `test Javadoc is saved when a named SDK already exists`() {
         applySdk()
         val table = ProjectJdkTable.getInstance()
-        val sdk = table.findJdk("${tool.version} (mise)")!!
+        val sdk = ProjectRootManager.getInstance(project).projectSdk!!
         val rootType = JavadocOrderRootType.getInstance()
         WriteAction.run<Throwable> {
             sdk.sdkModificator.apply {
@@ -68,11 +69,49 @@ class MiseProjectJdkSetupTest : BasePlatformTestCase() {
         )
     }
 
-    private fun applySdk() {
+    fun `test a conventional name on another home is not retargeted`() {
+        val table = ProjectJdkTable.getInstance()
+        val name = "${tool.version} (mise)"
+        val otherHome = "${tool.installPath}/different-install"
+        WriteAction.run<Throwable> {
+            val existing = table.createSdk(name, JavaSdk.getInstance())
+            existing.sdkModificator.apply {
+                homePath = otherHome
+                commitChanges()
+            }
+            table.addJdk(existing)
+            registeredNames += name
+        }
+
+        applySdk()
+
+        val selected = ProjectRootManager.getInstance(project).projectSdk!!
+        assertNotSame(table.findJdk(name), selected)
+        assertEquals(otherHome, table.findJdk(name)!!.homePath)
+        assertEquals(tool.installPath, selected.homePath)
+    }
+
+    fun `test automatic update preserves an explicit language level`() {
+        val extension = LanguageLevelProjectExtension.getInstance(project)
+        WriteAction.run<Throwable> {
+            extension.languageLevel = LanguageLevel.JDK_1_8
+            extension.default = false
+        }
+
+        applySdk(automaticRefresh = true)
+
+        assertEquals(false, extension.default)
+        assertEquals(LanguageLevel.JDK_1_8, extension.languageLevel)
+    }
+
+    private fun applySdk(automaticRefresh: Boolean = false) {
         val method = MiseProjectJdkSetup::class.java.getDeclaredMethod(
-            "applySdkConfiguration", MiseDevTool::class.java, Project::class.java,
+            if (automaticRefresh) "refreshManagedSdkConfiguration" else "applySdkConfiguration",
+            MiseDevTool::class.java,
+            Project::class.java,
         )
         method.isAccessible = true
         method.invoke(MiseProjectJdkSetup(), tool, project)
+        ProjectRootManager.getInstance(project).projectSdk?.name?.let(registeredNames::add)
     }
 }

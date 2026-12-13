@@ -64,6 +64,12 @@ abstract class AbstractProjectSdkSetup :
         project: Project,
     ): ApplySdkResult
 
+    /** Refresh an SDK already managed by the plugin without changing unrelated project preferences. */
+    protected open fun refreshManagedSdkConfiguration(
+        tool: MiseDevTool,
+        project: Project,
+    ): ApplySdkResult = applySdkConfiguration(tool, project)
+
     abstract fun <T : Configurable> getConfigurableClass(): KClass<out T>?
 
     protected open suspend fun runSdkConfigurationCheck(
@@ -204,8 +210,12 @@ abstract class AbstractProjectSdkSetup :
                                 }
                             }
 
-                        val applyAction = {
-                            val applied = applySdkConfiguration(tool, project)
+                        val applyAction = { automaticRefresh: Boolean ->
+                            val applied = if (automaticRefresh) {
+                                refreshManagedSdkConfiguration(tool, project)
+                            } else {
+                                applySdkConfiguration(tool, project)
+                            }
                             if (managedRequest != null && status.tracksManagedPath) {
                                 properties.setValues(managedKey, (managedRequest + applied.sdkPath).toTypedArray())
                             }
@@ -223,14 +233,14 @@ abstract class AbstractProjectSdkSetup :
                         val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null || managedUpdate
 
                         if (shouldAutoApply) {
-                            applyAction()
+                            applyAction(managedUpdate && !isUserInteraction)
                         } else {
                             // For version mismatches on startup, show notification to avoid
                             // unexpectedly changing existing configuration
                             miseNotificationService.info(title, description) {
                                 NotificationAction.createSimpleExpiring(
                                     "Sync to $target",
-                                    applyAction,
+                                    { applyAction(false) },
                                 )
                             }
                         }

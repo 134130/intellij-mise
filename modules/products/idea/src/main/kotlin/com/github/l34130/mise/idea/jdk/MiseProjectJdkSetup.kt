@@ -75,29 +75,53 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
     override fun applySdkConfiguration(
         tool: MiseDevTool,
         project: Project,
-    ): ApplySdkResult {
-        val newSdk = tool.asJavaSdk()
-        return WriteAction.computeAndWait<ApplySdkResult, Throwable> {
-            val projectJdkTable = ProjectJdkTable.getInstance()
+    ): ApplySdkResult = setProjectSdk(tool, project, useSdkLanguageLevel = true)
 
-            // SDK entries are IDE-wide. Never retarget a name another project can still use.
-            val sdk = projectJdkTable.findJdk(newSdk.name)?.also {
-                check(it.sdkType == newSdk.sdkType && it.homePath == newSdk.homePath) {
-                    "An SDK named '${newSdk.name}' already uses a different home"
-                }
-            } ?: newSdk.also {
+    override fun refreshManagedSdkConfiguration(
+        tool: MiseDevTool,
+        project: Project,
+    ): ApplySdkResult = setProjectSdk(tool, project, useSdkLanguageLevel = false)
+
+    private fun setProjectSdk(
+        tool: MiseDevTool,
+        project: Project,
+        useSdkLanguageLevel: Boolean,
+    ): ApplySdkResult = WriteAction.computeAndWait<ApplySdkResult, Throwable> {
+        val projectJdkTable = ProjectJdkTable.getInstance()
+        val home = tool.stableInstallPath()
+        val javaSdk = JavaSdk.getInstance()
+        val preferredName = tool.jdkName()
+        val preferred = projectJdkTable.findJdk(preferredName)
+
+        // A legacy name can be shared by projects. Reuse it only for this same home.
+        val name = if (preferred == null || (preferred.sdkType == javaSdk && preferred.homePath == home)) {
+            preferredName
+        } else {
+            tool.disambiguatedJdkName()
+        }
+        val existing = projectJdkTable.findJdk(name)
+        val sdk = if (existing == null) {
+            javaSdk.createJdk(name, home, false).also {
                 configureJavadoc(it)
                 projectJdkTable.addJdk(it)
             }
-
-            LanguageLevelProjectExtension.getInstance(project)?.default = true
-            ProjectRootManager.getInstance(project).projectSdk = sdk
-            ApplySdkResult(
-                sdkName = sdk.name,
-                sdkVersion = sdk.versionString ?: tool.displayVersion,
-                sdkPath = sdk.homePath ?: tool.resolvedInstallPath,
-            )
+        } else {
+            check(existing.sdkType == javaSdk && existing.homePath == home) {
+                "An SDK named '$name' already uses a different home"
+            }
+            configureJavadoc(existing)
+            existing
         }
+
+        if (useSdkLanguageLevel) {
+            LanguageLevelProjectExtension.getInstance(project)?.default = true
+        }
+        ProjectRootManager.getInstance(project).projectSdk = sdk
+        ApplySdkResult(
+            sdkName = sdk.name,
+            sdkVersion = sdk.versionString ?: tool.displayVersion,
+            sdkPath = sdk.homePath ?: tool.resolvedInstallPath,
+        )
     }
 
     /**
@@ -121,7 +145,9 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
         return JavaSdk.getInstance().createJdk(this.jdkName(), stableInstallPath(), false)
     }
 
-    private fun MiseDevTool.jdkName(): String {
+    private fun MiseDevTool.jdkName(): String = "$displayVersion (mise)"
+
+    private fun MiseDevTool.disambiguatedJdkName(): String {
         val pathId = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stableInstallPath().toByteArray()))
         return "$resolvedVersion (mise ${pathId.take(12)})"
     }
