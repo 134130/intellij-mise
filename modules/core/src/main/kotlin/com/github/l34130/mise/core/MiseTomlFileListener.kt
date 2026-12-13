@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val MISE_ENVIRONMENT_CONFIG_NAME_PATTERN = Regex("""^\.?mise\.[^/]+\.toml$""")
+private val MISE_LOCK_NAME_PATTERN = Regex("""^\.?mise(?:\.[^/]+)?\.lock$""")
 
 internal fun isLikelyMiseRelatedFileName(name: String): Boolean {
     if (name == "config.toml" || name == "mise.toml" || name == ".mise.toml") return true
@@ -27,7 +28,7 @@ internal fun isLikelyMiseRelatedFileName(name: String): Boolean {
     if (name == ".tool-versions" || name == ".tool-versions.local") return true
     if (name == "package.json" || name == "pnpm-lock.yaml") return true
     if (name.startsWith(".env")) return true
-    return MISE_ENVIRONMENT_CONFIG_NAME_PATTERN.matches(name)
+    return MISE_ENVIRONMENT_CONFIG_NAME_PATTERN.matches(name) || MISE_LOCK_NAME_PATTERN.matches(name)
 }
 
 /**

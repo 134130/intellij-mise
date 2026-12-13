@@ -15,6 +15,7 @@ import com.github.l34130.mise.core.notification.MiseNotificationServiceUtils
 import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.util.TerminalUtils
 import com.github.l34130.mise.core.util.guessMiseProjectPath
+import com.intellij.ide.util.PropertiesComponent
 import com.intellij.notification.NotificationAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.components.service
@@ -62,6 +63,12 @@ abstract class AbstractProjectSdkSetup :
         tool: MiseDevTool,
         project: Project,
     ): ApplySdkResult
+
+    /** Refresh an SDK already managed by the plugin without changing unrelated project preferences. */
+    protected open fun refreshManagedSdkConfiguration(
+        tool: MiseDevTool,
+        project: Project,
+    ): ApplySdkResult = applySdkConfiguration(tool, project)
 
     abstract fun <T : Configurable> getConfigurableClass(): KClass<out T>?
 
@@ -179,6 +186,13 @@ abstract class AbstractProjectSdkSetup :
             try {
                 when (val status = checkSdkStatus(tool, project)) {
                     is SdkStatus.NeedsUpdate -> {
+                        val target = tool.displayVersionWithResolved
+                        val managedRequest = tool.requestedVersion?.takeIf { it.isNotBlank() }?.let {
+                            listOf(devToolName.value, configEnvironment.orEmpty(), tool.source?.absolutePath.orEmpty(), it)
+                        }
+                        val properties = PropertiesComponent.getInstance(project)
+                        val managedKey = "mise.sdk.managed.${javaClass.name}"
+                        val managedSelection = if (status.tracksManagedPath) properties.getValues(managedKey) else null
                         val title =
                             if (status.currentSdkVersion == null) {
                                 "${devToolName.canonicalName()} Not Configured"
@@ -196,29 +210,37 @@ abstract class AbstractProjectSdkSetup :
                                 }
                             }
 
-                        val applyAction = {
-                            applySdkConfiguration(tool, project)
+                        val applyAction = { automaticRefresh: Boolean ->
+                            val applied = if (automaticRefresh) {
+                                refreshManagedSdkConfiguration(tool, project)
+                            } else {
+                                applySdkConfiguration(tool, project)
+                            }
+                            if (managedRequest != null && status.tracksManagedPath) {
+                                properties.setValues(managedKey, (managedRequest + applied.sdkPath).toTypedArray())
+                            }
                             miseNotificationService.info(
-                                "${devToolName.canonicalName()} is configured to ${tool.displayVersionWithResolved}",
+                                "${devToolName.canonicalName()} is configured to $target",
                                 ""
                             )
                         }
 
-                        // Auto-apply configuration in two cases:
-                        // 1. User manually triggered the action (isUserInteraction = true)
-                        // 2. Automatic startup AND SDK is not configured yet (currentSdkVersion == null)
-                        //    This prevents the "SDK is required" warning banner in the IDE
-                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null
+                        // Re-resolve the project's own selected version; only auto-update a path we set.
+                        val managedUpdate = isManagedSdkSelection(managedSelection, managedRequest, status.currentSdkPath)
+                        if (managedSelection != null && !managedUpdate) {
+                            properties.unsetValue(managedKey)
+                        }
+                        val shouldAutoApply = isUserInteraction || status.currentSdkVersion == null || managedUpdate
 
                         if (shouldAutoApply) {
-                            applyAction()
+                            applyAction(managedUpdate && !isUserInteraction)
                         } else {
                             // For version mismatches on startup, show notification to avoid
                             // unexpectedly changing existing configuration
                             miseNotificationService.info(title, description) {
                                 NotificationAction.createSimpleExpiring(
-                                    "Sync to ${tool.displayVersionWithResolved}",
-                                    applyAction,
+                                    "Sync to $target",
+                                    { applyAction(false) },
                                 )
                             }
                         }
@@ -279,6 +301,8 @@ abstract class AbstractProjectSdkSetup :
         data class NeedsUpdate(
             val currentSdkVersion: String?,
             val requestedInstallPath: String,
+            val tracksManagedPath: Boolean = false,
+            val currentSdkPath: String? = null,
         ) : SdkStatus
 
         object UpToDate : SdkStatus
