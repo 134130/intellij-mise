@@ -22,4 +22,11 @@ class MiseTomlFileListenerTest : TestCase() {
         assertFalse(isLikelyMiseRelatedFileName("mise.toml.bak"))
         assertFalse(isLikelyMiseRelatedFileName("notmise.dev.toml"))
     }
+
+    fun `test mise lockfile changes are refresh candidates`() {
+        for (name in listOf("mise.lock", ".mise.lock", "mise.local.lock", "mise.dev.lock", "mise.dev.local.lock")) {
+            assertTrue(isLikelyMiseRelatedFileName(name))
+        }
+        assertFalse(isLikelyMiseRelatedFileName("mise.lock.bak"))
+    }
 }

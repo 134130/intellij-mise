@@ -2,6 +2,7 @@ package com.github.l34130.mise.nodejs.node
 
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
+import com.github.l34130.mise.core.command.toStablePath
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
 import com.github.l34130.mise.core.wsl.WslPathUtils
 import com.intellij.javascript.nodejs.interpreter.NodeJsInterpreter
@@ -33,8 +34,10 @@ class MiseProjectInterpreterSetup : AbstractProjectSdkSetup() {
 
         if (currentInterpreter == null || !currentInterpreter.deepEquals(newInterpreter)) {
             return SdkStatus.NeedsUpdate(
-                currentSdkVersion = currentInterpreter?.cachedVersion?.get()?.parsedVersion,
+                currentSdkVersion = currentInterpreter?.cachedVersion?.get()?.parsedVersion ?: currentInterpreter?.presentableName,
                 requestedInstallPath = newInterpreter.presentableName,
+                tracksManagedPath = true,
+                currentSdkPath = currentInterpreter?.presentableName,
             )
         }
 
@@ -68,7 +71,7 @@ class MiseProjectInterpreterSetup : AbstractProjectSdkSetup() {
         val devToolName = getDevToolName(project).value
         val binPath = getToolBinPath(project)
             .getOrElse { e -> throw IllegalStateException("Failed to create Node interpreter for $devToolName", e) }
-        return createNodeJsInterpreter(binPath, this.wslDistributionMsId)
+        return createNodeJsInterpreter(toStablePath(binPath), this.wslDistributionMsId)
     }
 
     private fun registerWslInterpreter(interpreter: WslNodeInterpreter) {

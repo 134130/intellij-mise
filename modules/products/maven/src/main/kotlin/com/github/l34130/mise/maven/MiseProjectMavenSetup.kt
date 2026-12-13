@@ -4,6 +4,7 @@ import com.github.l34130.mise.core.command.MiseCommandLineHelper
 import com.github.l34130.mise.core.command.MiseCommandLineNotFoundException
 import com.github.l34130.mise.core.command.MiseDevTool
 import com.github.l34130.mise.core.command.MiseDevToolName
+import com.github.l34130.mise.core.command.stableInstallPath
 import com.github.l34130.mise.core.notification.MiseNotificationServiceUtils
 import com.github.l34130.mise.core.setting.MiseProjectSettings
 import com.github.l34130.mise.core.setup.AbstractProjectSdkSetup
@@ -67,7 +68,7 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
     ): SdkStatus {
         val mavenProjectsManager = MavenProjectsManager.getInstance(project)
         val mavenHomeType: MavenHomeType = mavenProjectsManager.generalSettings.mavenHomeType
-        val resolvedInstallPath = resolveMavenHome(tool.resolvedInstallPath)
+        val resolvedInstallPath = resolveMavenHome(tool.stableInstallPath())
 
         val currentSdkVersion = when (mavenHomeType) {
             is MavenInSpecificPath -> {
@@ -87,6 +88,8 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
         return SdkStatus.NeedsUpdate(
             currentSdkVersion = currentSdkVersion,
             requestedInstallPath = resolvedInstallPath,
+            tracksManagedPath = true,
+            currentSdkPath = (mavenHomeType as? MavenInSpecificPath)?.mavenHome,
         )
     }
 
@@ -95,7 +98,7 @@ class MiseProjectMavenSetup : AbstractProjectSdkSetup() {
         project: Project,
     ): ApplySdkResult {
         val mavenProjectsManager = MavenProjectsManager.getInstance(project)
-        val mavenHome = resolveMavenHome(tool.resolvedInstallPath)
+        val mavenHome = resolveMavenHome(tool.stableInstallPath())
         val homeType = MavenInSpecificPath(mavenHome)
         mavenProjectsManager.generalSettings.mavenHomeType = homeType
 
