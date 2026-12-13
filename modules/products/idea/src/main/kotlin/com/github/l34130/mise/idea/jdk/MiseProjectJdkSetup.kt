@@ -14,6 +14,7 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.JavadocOrderRootType
 import com.intellij.openapi.roots.LanguageLevelProjectExtension
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.util.io.FileUtil
 import java.security.MessageDigest
 import java.util.HexFormat
 import kotlin.reflect.KClass
@@ -89,15 +90,17 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
     ): ApplySdkResult = WriteAction.computeAndWait<ApplySdkResult, Throwable> {
         val projectJdkTable = ProjectJdkTable.getInstance()
         val home = tool.stableInstallPath()
+        // Match the path representation that JavaSdk.createJdk stores, without following symlinks.
+        val storedHome = FileUtil.toSystemIndependentName(home)
         val javaSdk = JavaSdk.getInstance()
         val preferredName = tool.jdkName()
         val preferred = projectJdkTable.findJdk(preferredName)
 
         // A legacy name can be shared by projects. Reuse it only for this same home.
-        val name = if (preferred == null || (preferred.sdkType == javaSdk && preferred.homePath == home)) {
+        val name = if (preferred == null || preferred.usesHome(javaSdk, storedHome)) {
             preferredName
         } else {
-            tool.disambiguatedJdkName()
+            tool.disambiguatedJdkName(storedHome)
         }
         val existing = projectJdkTable.findJdk(name)
         val sdk = if (existing == null) {
@@ -106,7 +109,7 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
                 projectJdkTable.addJdk(it)
             }
         } else {
-            check(existing.sdkType == javaSdk && existing.homePath == home) {
+            check(existing.usesHome(javaSdk, storedHome)) {
                 "An SDK named '$name' already uses a different home"
             }
             configureJavadoc(existing)
@@ -147,8 +150,11 @@ class MiseProjectJdkSetup : AbstractProjectSdkSetup() {
 
     private fun MiseDevTool.jdkName(): String = "$displayVersion (mise)"
 
-    private fun MiseDevTool.disambiguatedJdkName(): String {
-        val pathId = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stableInstallPath().toByteArray()))
+    private fun Sdk.usesHome(type: JavaSdk, storedHome: String): Boolean =
+        sdkType == type && homePath?.let(FileUtil::toSystemIndependentName) == storedHome
+
+    private fun MiseDevTool.disambiguatedJdkName(storedHome: String): String {
+        val pathId = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(storedHome.toByteArray()))
         return "$resolvedVersion (mise ${pathId.take(12)})"
     }
 }
