@@ -9,7 +9,6 @@
 ### Fixed
 
 - Load the Rider Run/Debug integration only when the Rider and .NET modules are available, fixing compatibility errors in IntelliJ IDEA 2026.2.
-- Look up Ruby SDKs by name and type without using the deprecated Ruby SDK listing API ([#552](https://github.com/134130/intellij-mise/issues/552)).
 
 ## [6.5.0] - 2026-12-13
 
