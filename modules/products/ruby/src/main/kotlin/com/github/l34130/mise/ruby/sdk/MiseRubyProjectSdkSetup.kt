@@ -44,11 +44,12 @@ class MiseRubyProjectSdkSetup : AbstractProjectSdkSetup() {
         WriteAction.computeAndWait<ApplySdkResult, Throwable> {
             val sdk =
                 tool.asRubySdk(project).also { sdk ->
-                    val exists = RubySdkType.getAllValidRubySdks().firstOrNull { it.name == sdk.name }
-                    if (exists == null) {
-                        ProjectJdkTable.getInstance().addJdk(sdk)
+                    val table = ProjectJdkTable.getInstance()
+                    val existing = table.getSdksOfType(sdk.sdkType).firstOrNull { it.name == sdk.name }
+                    if (existing == null) {
+                        table.addJdk(sdk)
                     } else {
-                        ProjectJdkTable.getInstance().updateJdk(exists, sdk)
+                        table.updateJdk(existing, sdk)
                     }
                 }
 

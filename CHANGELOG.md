@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [6.5.1] - 2026-12-15
+
+### Fixed
+
+- Load the Rider Run/Debug integration only when the Rider and .NET modules are available, fixing compatibility errors in IntelliJ IDEA 2026.2.
+- Look up Ruby SDKs by name and type without using the deprecated Ruby SDK listing API ([#552](https://github.com/134130/intellij-mise/issues/552)).
+
 ## [6.5.0] - 2026-12-13
 
 ### Added
@@ -644,7 +651,8 @@
 
 - Support JDK integration from mise tools.
 
-[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.5.0...HEAD
+[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.5.1...HEAD
+[6.5.1]: https://github.com/134130/intellij-mise/compare/v6.5.0...v6.5.1
 [6.5.0]: https://github.com/134130/intellij-mise/compare/v6.4.1...v6.5.0
 [6.4.1]: https://github.com/134130/intellij-mise/compare/v6.4.0...v6.4.1
 [6.4.0]: https://github.com/134130/intellij-mise/compare/v6.3.0...v6.4.0
