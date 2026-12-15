@@ -67,7 +67,7 @@ dependencies {
         pluginComposedModule(implementation(project(":mise-products-nodejs")))
         pluginComposedModule(implementation(project(":mise-products-nx")))
         pluginComposedModule(implementation(project(":mise-products-pycharm")))
-        pluginComposedModule(implementation(project(":mise-products-rider")))
+        pluginModule(runtimeOnly(project(":mise-products-rider")))
         pluginComposedModule(implementation(project(":mise-products-ruby")))
         pluginComposedModule(implementation(project(":mise-products-sh")))
 

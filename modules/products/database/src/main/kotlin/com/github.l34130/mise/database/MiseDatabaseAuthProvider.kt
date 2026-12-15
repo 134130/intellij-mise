@@ -65,6 +65,8 @@ class MiseDatabaseAuthProvider : DatabaseAuthProvider {
         return true
     }
 
+    // 261 uses configureWidget, while 262 replaces it with getAuthParams.
+    // Keep the shared widget API until the minimum platform supports getAuthParams.
     override fun createWidget(
         project: Project?,
         credentials: DatabaseCredentials,

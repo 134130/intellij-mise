@@ -5,8 +5,5 @@
                 implementationClass="com.github.l34130.mise.sh.lang.completion.MiseFileTaskCompletionContributor"/>
 
         <languageInjectionContributor language="TOML" implementationClass="com.github.l34130.mise.sh.lang.injection.MiseTomlTaskInjectionContributor"/>
-
-<!--        <rider.patchCommandLine implementation="com.github.l34130.mise.rider.run.MiseRiderPatchCommandLineExtension"/>-->
-
     </extensions>
 </idea-plugin>

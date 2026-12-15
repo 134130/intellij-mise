@@ -1,0 +1,11 @@
+<idea-plugin package="com.github.l34130.mise.rider">
+    <dependencies>
+        <plugin id="com.intellij.modules.rider"/>
+        <module name="intellij.rider"/>
+        <module name="intellij.rider.rdclient.dotnet"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <rider.patchCommandLine implementation="com.github.l34130.mise.rider.run.MiseRiderPatchCommandLineExtension"/>
+    </extensions>
+</idea-plugin>
