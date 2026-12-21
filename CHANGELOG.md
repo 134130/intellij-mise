@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [6.5.2] - 2026-12-21
+
+### Fixed
+
+- Run mise tasks in WSL without overriding the Linux environment with Windows variables. Task configurations now respect the parent environment setting ([#565](https://github.com/134130/intellij-mise/pull/565)).
+- Reuse registered Ruby SDKs by type and name without calling the deprecated Ruby SDK lookup API ([#566](https://github.com/134130/intellij-mise/pull/566)).
+
 ## [6.5.1] - 2026-12-15
 
 ### Fixed
@@ -650,7 +657,8 @@
 
 - Support JDK integration from mise tools.
 
-[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.5.1...HEAD
+[Unreleased]: https://github.com/134130/intellij-mise/compare/v6.5.2...HEAD
+[6.5.2]: https://github.com/134130/intellij-mise/compare/v6.5.1...v6.5.2
 [6.5.1]: https://github.com/134130/intellij-mise/compare/v6.5.0...v6.5.1
 [6.5.0]: https://github.com/134130/intellij-mise/compare/v6.4.1...v6.5.0
 [6.4.1]: https://github.com/134130/intellij-mise/compare/v6.4.0...v6.4.1
