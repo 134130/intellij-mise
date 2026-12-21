@@ -22,7 +22,6 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.encoding.EncodingManager
-import com.intellij.util.EnvironmentUtil
 import com.intellij.util.execution.ParametersListUtil
 import org.jdom.Element
 import java.io.File
@@ -101,9 +100,9 @@ class MiseTomlTaskRunConfiguration(
         commandLine.withConsoleMode(false)
         commandLine.withInitialColumns(120)
         commandLine.withCharset(EncodingManager.getInstance().defaultConsoleEncoding)
-        commandLine.withEnvironment(EnvironmentUtil.getEnvironmentMap() + envVars.envs)
+        // Let the launcher inherit the target's environment. Explicit Windows variables override WSL defaults.
+        envVars.configureCommandLine(commandLine, true)
         commandLine.withEnvironment(MISE_CD_ENV, miseCd)
-        commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         commandLine.withWorkDirectory(projectBasePath)
         commandLine.withParameters(params)
         commandLine.withExePath(miseExecutablePath)

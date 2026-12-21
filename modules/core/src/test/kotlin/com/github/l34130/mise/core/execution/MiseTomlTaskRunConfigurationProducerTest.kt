@@ -13,6 +13,7 @@ import com.github.l34130.mise.core.util.guessMiseProjectPath
 import com.intellij.execution.PsiLocation
 import com.intellij.execution.actions.ConfigurationContext
 import com.intellij.execution.configuration.EnvironmentVariablesData
+import com.intellij.execution.configurations.GeneralCommandLine.ParentEnvironmentType
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.io.FileUtil
@@ -83,6 +84,32 @@ class MiseTomlTaskRunConfigurationProducerTest : FileTestBase() {
             listOf("--env", "development", "run", "show", "--", "--flag", "value"),
             commandLine.parametersList.parameters,
         )
+    }
+
+    fun `test task inherits the target environment without copying the IDE environment into overrides`() {
+        seedExecutableInfo()
+        val configuration = createRunConfiguration().apply {
+            envVars = EnvironmentVariablesData.create(mapOf("TASK_VAR" to "custom"), true)
+        }
+
+        val commandLine = configuration.createCommandLine()
+
+        assertEquals(ParentEnvironmentType.CONSOLE, commandLine.parentEnvironmentType)
+        assertEquals("custom", commandLine.environment["TASK_VAR"])
+        assertTrue(setOf("TASK_VAR", "MISE_CD", "TERM").containsAll(commandLine.environment.keys))
+    }
+
+    fun `test task can opt out of parent environment and still set its own variables`() {
+        seedExecutableInfo()
+        val configuration = createRunConfiguration().apply {
+            envVars = EnvironmentVariablesData.create(mapOf("TMP" to "/custom/tmp"), false)
+        }
+
+        val commandLine = configuration.createCommandLine()
+
+        assertEquals(ParentEnvironmentType.NONE, commandLine.parentEnvironmentType)
+        assertEquals("/custom/tmp", commandLine.environment["TMP"])
+        assertFalse(commandLine.environment.containsKey("PATH"))
     }
 
     fun `test task command line converts relative MISE_CD to absolute path`() {
