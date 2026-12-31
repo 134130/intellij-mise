@@ -14,4 +14,9 @@
         <runLineMarkerContributor language="TOML" implementationClass="com.github.l34130.mise.core.execution.MiseTomlTaskRunLineMarkerContributor"/>
         <runConfigurationProducer implementation="com.github.l34130.mise.core.execution.configuration.MiseTomlTaskRunConfigurationProducer"/>
     </extensions>
+
+    <!-- Notifications -->
+    <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Mise" displayType="BALLOON" toolWindowId="Mise"/>
+    </extensions>
 </idea-plugin>
