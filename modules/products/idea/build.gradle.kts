@@ -20,6 +20,7 @@ dependencies {
         ) { useInstaller = false }
 
         bundledPlugin("com.intellij.java")
+        bundledPlugin("org.intellij.groovy")
 
         jetbrainsRuntime()
 

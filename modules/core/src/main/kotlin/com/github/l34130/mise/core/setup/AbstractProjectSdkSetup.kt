@@ -191,7 +191,7 @@ abstract class AbstractProjectSdkSetup :
                             listOf(devToolName.value, configEnvironment.orEmpty(), tool.source?.absolutePath.orEmpty(), it)
                         }
                         val properties = PropertiesComponent.getInstance(project)
-                        val managedKey = "mise.sdk.managed.${javaClass.name}"
+                        val managedKey = "mise.sdk.managed.${this@AbstractProjectSdkSetup.javaClass.name}"
                         val managedSelection = if (status.tracksManagedPath) properties.getValues(managedKey) else null
                         val title =
                             if (status.currentSdkVersion == null) {

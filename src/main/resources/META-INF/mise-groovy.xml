@@ -1,0 +1,14 @@
+<idea-plugin require-restart="false">
+    <extensions defaultExtensionNs="com.intellij">
+        <backgroundPostStartupActivity implementation="com.github.l34130.mise.idea.groovy.MiseProjectGroovySetup" order="last"/>
+    </extensions>
+
+    <actions>
+        <action id="com.github.l34130.mise.idea.groovy.MiseProjectGroovySetup"
+                class="com.github.l34130.mise.idea.groovy.MiseProjectGroovySetup"
+                text="Reload Groovy SDK"
+        >
+            <add-to-group group-id="com.github.l34130.mise.actions"/>
+        </action>
+    </actions>
+</idea-plugin>

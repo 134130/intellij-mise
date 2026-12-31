@@ -19,7 +19,7 @@
   - Use environment variables for Database authentication.
   - See [Supported Run configurations](#supported-run-configurations) for the list of supported Run configurations.
 - **Tool Integration**: Set project's SDK automatically from `mise.toml` files.
-  - `java`, `go`, `node`, `deno` and `ruby` SDKs are supported.
+  - `java`, `go`, `node`, `deno`, `groovy` and `ruby` SDKs are supported.
   - For `python`, only `uv` is supported.
   - **WSL Support**: IntelliJ on Windows can automatically detect and use mise installed in WSL distributions.
 - **VCS Integration**: Inject mise environment variables into Git operations (push, pull, commit hooks, etc.).
